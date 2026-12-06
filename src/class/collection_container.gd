@@ -51,7 +51,7 @@ func get_layout():
 
 func _on_vp_resized():
 	if not is_instance_valid(viewport): return
-	var new_size = Vector2(viewport.get_parent().size.x * 0.6, 64)
+	var new_size = Vector2(viewport.get_parent().size.x * 0.6, _BASE_ITEM_SIZE * ui_scale)
 	custom_minimum_size = new_size
 
 func resize_item_list():
@@ -292,7 +292,7 @@ func _build_nodes():
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	gui_input.connect(func(_event):accept_event())
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	custom_minimum_size = Vector2(0, 64)
+	custom_minimum_size = Vector2(0, _BASE_ITEM_SIZE * ui_scale)
 	_set_style_box()
 	
 	
@@ -327,12 +327,14 @@ func _build_nodes():
 	item_list.multi_selected.connect(_on_item_multi_select)
 	item_list.item_clicked.connect(_on_item_clicked)
 	item_list.max_text_lines = 2
-	item_list.fixed_column_width = 64
-	
+	var item_size = int(_BASE_ITEM_SIZE * ui_scale)
+	item_list.fixed_column_width = item_size
+	item_list.fixed_icon_size = Vector2i(item_size, item_size)
+
 	#item_list.allow_reselect = true
 	#item_list.allow_rmb_select = true
 	
-	item_list.custom_minimum_size.y = 64
+	item_list.custom_minimum_size.y = _BASE_ITEM_SIZE * ui_scale
 	
 	if single_row:
 		item_list.wraparound_items = false
@@ -414,5 +416,6 @@ func _new_button(text:="", icon=null, callable=null):
 		button.pressed.connect(callable)
 	return button
 
+const _BASE_ITEM_SIZE = 64 #^ unscaled thumbnail size, multiplied by ui_scale
 const _COLLECTIONS = "Collections"
 const _LAYOUT = "Layout"
