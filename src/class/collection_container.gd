@@ -4,13 +4,19 @@ extends PanelContainer
 
 const CollectionSingleton = preload("uid://dvmumyueiarwe") #! resolve Collections.Singleton
 
+# The singleton instance may come from another plugin's vendored copy, so its managers and
+# collections are not this copy's classes: these types are stripped at export.
+#! gdp-strip-cast CollectionManager, CollectionBase
+const CollectionManager = CollectionSingleton.CollectionManager
+const CollectionBase = CollectionManager.CollectionBase
+
 var viewport:Viewport
 var get_preview_callable
 
 var right_click_handler: UtilR.Nodes.PopupMenus.Placer
 
-var current_collection:CollectionSingleton.CollectionManager.CollectionBase
-var collection_manager:= CollectionSingleton.get_manager(CollectionSingleton.CollectionType.STANDARD)
+var current_collection:CollectionBase
+var collection_manager:CollectionManager = CollectionSingleton.get_manager(CollectionSingleton.CollectionType.STANDARD)
 
 var single_row:= true #^ set before ready, single scrolling row that auto fits its height
 var panel_margin:int = 4 #^ set before ready, unscaled content margin of the background panel

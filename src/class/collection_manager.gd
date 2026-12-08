@@ -1,4 +1,7 @@
 #! namespace Collections class Manager
+
+# Defensive: collections passed in may be objects of another plugin's vendored copy.
+#! gdp-strip-cast CollectionBase
 const CollectionBase = preload("uid://b8qt60cdgm5eb") #! resolve Collections.Base
 
 const Confirmation = preload("uid://dwhlbgevd62gg") #! resolve Dialogs.Handlers.Confirmation
@@ -47,8 +50,20 @@ func load_all_collections():
 	var files = DirAccess.get_files_at(collections_dir)
 	for f in files:
 		var path = collections_dir.path_join(f)
-		var collection = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) as CollectionBase
-		collections[collection.get_collection_name()] = collection
+		if f.get_extension() != _EXTENSION:
+			continue
+		var collection = _load_collection_file(path)
+		if collection != null:
+			collections[collection.get_collection_name()] = collection
+
+func _load_collection_file(path:String) -> CollectionBase:
+	var text = FileAccess.get_file_as_string(path)
+	var parsed = JSON.parse_string(text)
+	var collection = CollectionBase.new()
+	if not parsed is Dictionary or not collection.from_dict(parsed):
+		printerr("Could not read collection file: %s" % path)
+		return null
+	return collection
 
 func new_collection(_name:="", add_to_manager:=true):
 	var collection = CollectionBase.new()
@@ -69,8 +84,7 @@ func add_collection(collection:CollectionBase):
 
 func save_collection(collection, update:=true):
 	if collection == null: return
-	DirAccess.make_dir_recursive_absolute(collections_dir)
-	ResourceSaver.save(collection, _get_collection_path(collection))
+	_write_collection(collection)
 	if update:
 		_update_collections()
 
@@ -110,6 +124,19 @@ func rename_collection(collection:CollectionBase, new_name:String):
 	collections_updated.emit()
 	return true
 
+func _write_collection(collection:CollectionBase) -> Error:
+	DirAccess.make_dir_recursive_absolute(collections_dir)
+	var path = _get_collection_path(collection)
+	var file = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		var err = FileAccess.get_open_error()
+		printerr("Could not save collection: %s (%s)" % [path, error_string(err)])
+		return err
+	file.store_string(JSON.stringify(collection.to_dict(), "\t"))
+	return OK
+
 func _get_collection_path(collection:CollectionBase):
 	var save_name = collection.get_collection_name().replace("/", "_")
-	return collections_dir.path_join(save_name) + ".tres"
+	return collections_dir.path_join(save_name) + "." + _EXTENSION
+
+const _EXTENSION = "json"

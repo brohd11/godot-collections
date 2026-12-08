@@ -3,10 +3,16 @@ extends Button
 
 const CollectionSingleton = preload("uid://dvmumyueiarwe") #! resolve Collections.Singleton
 
-var _right_click_handler := UtilR.Nodes.PopupMenus.Placer.new()
-var current_collection:CollectionSingleton.CollectionManager.CollectionBase
+# The singleton instance may come from another plugin's vendored copy, so its managers and
+# collections are not this copy's classes: these types are stripped at export.
+#! gdp-strip-cast CollectionManager, CollectionBase
+const CollectionManager = CollectionSingleton.CollectionManager
+const CollectionBase = CollectionManager.CollectionBase
 
-var collection_manager:= CollectionSingleton.get_manager(CollectionSingleton.CollectionType.STANDARD)
+var _right_click_handler := UtilR.Nodes.PopupMenus.Placer.new()
+var current_collection:CollectionBase
+
+var collection_manager:CollectionManager = CollectionSingleton.get_manager(CollectionSingleton.CollectionType.STANDARD)
 
 func _ready() -> void:
 	collection_manager.collections_updated.connect(_on_collections_updated)

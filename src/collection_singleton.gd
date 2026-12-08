@@ -25,6 +25,7 @@ func _get_ready_bool() -> bool:
 
 
 
+#! gdp-strip-cast CollectionManager, CollectionBase
 const CollectionManager = preload("uid://dlnci4lmh3jml") #! resolve Collections.Manager
 const CollectionBase = CollectionManager.CollectionBase
 

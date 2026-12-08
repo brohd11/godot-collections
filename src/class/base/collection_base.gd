@@ -20,6 +20,27 @@ func set_data(data:Dictionary):
 func get_data():
 	return _collection_data
 
+#^ persistence: plain data only, so a saved collection never names this copy's script
+
+#! keys name:String data:Dictionary
+func to_dict() -> Dictionary:
+	return {
+		Keys.NAME: _collection_name,
+		Keys.DATA: _collection_data,
+	}
+
+func from_dict(dict:Dictionary) -> bool:
+	var _name = dict.get(Keys.NAME)
+	var data = dict.get(Keys.DATA)
+	if not _name is String or not data is Dictionary:
+		return false
+	_collection_name = _name
+	_collection_data = data
+	for file_data in _collection_data.values():
+		if file_data is Dictionary and file_data.has(Keys.INDEX):
+			file_data[Keys.INDEX] = int(file_data[Keys.INDEX]) # JSON gives floats
+	return true
+
 #! keys metadata:Dictionary path:String uid:String index:int
 func get_file_data(uid_or_path:String) -> Dictionary:
 	var uid = UFile.path_to_uid(uid_or_path)
@@ -120,3 +141,5 @@ class Keys:
 	const UID = &"uid"
 	const INDEX = &"index"
 	const METADATA = &"metadata"
+	const NAME = &"name"
+	const DATA = &"data"
