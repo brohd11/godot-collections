@@ -12,55 +12,28 @@ var right_click_handler: UtilR.Nodes.PopupMenus.Placer
 var current_collection:CollectionSingleton.CollectionManager.CollectionBase
 var collection_manager:= CollectionSingleton.get_manager(CollectionSingleton.CollectionType.STANDARD)
 
-var vertical_layout:= false
-var single_row:= true
+var single_row:= true #^ set before ready, single scrolling row that auto fits its height
+var panel_margin:int = 4 #^ set before ready, unscaled content margin of the background panel
 
-var split_container
-var button_container:BoxContainer
 var item_list:ItemList
-#^ buttons
-
-var collections_button:Button
-var layout_button:Button
-
 
 #^ icons
-var collections_icon:Texture2D
-var layout_icon:Texture2D
 var default_icon:Texture2D
 var ui_scale:float = 1
 
 var _item_list_sel_flag:=false
 
-signal collection_button_pressed
+signal current_collection_changed
 signal left_clicked
 signal right_clicked
 
 func _ready() -> void:
 	_build_nodes()
 
-func set_layout(vertical:bool):
-	vertical_layout = vertical
-	split_container.vertical = vertical_layout
-	button_container.vertical  = not vertical_layout
-	_set_button_text(collections_button, collections_button.tooltip_text)
-	_set_button_text(layout_button, layout_button.tooltip_text)
-
-func get_layout():
-	return vertical_layout
-
 func _on_vp_resized():
 	if not is_instance_valid(viewport): return
 	var new_size = Vector2(viewport.get_parent().size.x * 0.6, _BASE_ITEM_SIZE * ui_scale)
 	custom_minimum_size = new_size
-
-func resize_item_list():
-	_resize_item_list.call_deferred()
-
-func _resize_item_list():
-	if item_list.item_count == 0:
-		return
-	item_list.custom_minimum_size.y = item_list.get_item_rect(0, false).size.y + (4 * ui_scale)
 
 
 func _on_item_clicked(idx, _pos, mouse_button):
@@ -93,7 +66,6 @@ func _sort_items(ascending:=true): #^ this no longer works, but it would make se
 		for path in items:
 			_add_item(path)
 		
-		resize_item_list()
 		_save_current_collection()
 
 
@@ -163,7 +135,6 @@ func _on_tool_belt_drop_data(at_position: Vector2, data: Variant) -> void:
 					print("MOVING %s -> %s" % [item_list.item_count - 1, item_at_pos])
 					_move_item(item_list.item_count - 1, item_at_pos, false)
 					item_at_pos += 1
-		resize_item_list()
 		_save_current_collection()
 
 
@@ -210,9 +181,6 @@ func _remove_file_from_collection(file_path):
 	if current_collection == null: return
 	current_collection.remove_file(file_path)
 
-func _on_collections_button_pressed():
-	collection_button_pressed.emit()
-
 func _on_collections_updated():
 	_load_current_collection()
 
@@ -223,6 +191,11 @@ func get_current_collection_name():
 	if current_collection_valid():
 		return current_collection.get_collection_name()
 
+func get_current_collection_display_name() -> String:
+	if current_collection_valid():
+		return current_collection.get_collection_name()
+	return _COLLECTIONS
+
 func set_current_collection_by_name(_name:String):
 	current_collection = collection_manager.get_collection(_name)
 	if current_collection == null:
@@ -232,14 +205,12 @@ func set_current_collection_by_name(_name:String):
 
 func set_current_collection(collection):
 	current_collection = collection
-	if is_instance_valid(collection):
-		_set_button_text(collections_button, current_collection.get_collection_name())
 	_load_current_collection()
 
 func _load_current_collection():
 	if not current_collection_valid():
-		_set_button_text(collections_button, _COLLECTIONS)
 		current_collection = null
+		current_collection_changed.emit()
 		return
 	
 	_refresh_current_collection()
@@ -247,7 +218,7 @@ func _load_current_collection():
 	for path in current_collection.get_file_paths():
 		_add_item(path)
 	
-	resize_item_list()
+	current_collection_changed.emit()
 
 func unload_current_collection(keep_items:bool=false):
 	set_current_collection(null)
@@ -296,29 +267,8 @@ func _build_nodes():
 	_set_style_box()
 	
 	
-	split_container = BoxContainer.new()
-	add_child(split_container)
-	split_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	split_container.vertical = vertical_layout
-	
-	button_container = BoxContainer.new()
-	split_container.add_child(button_container)
-	button_container.vertical = not vertical_layout
-	button_container.size_flags_horizontal = Control.SIZE_FILL
-	button_container.size_flags_vertical = Control.SIZE_FILL
-	
-	collections_button = _new_button("", collections_icon, _on_collections_button_pressed)
-	button_container.add_child(collections_button)
-	_set_button_text(collections_button, _COLLECTIONS)
-	
-	layout_button = _new_button("", layout_icon, _on_layout_button_pressed)
-	button_container.add_child(layout_button)
-	_set_button_text(layout_button, _LAYOUT)
-	
-	
 	item_list = ItemList.new()
-	split_container.add_child(item_list)
+	add_child(item_list)
 	item_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	item_list.select_mode = ItemList.SELECT_MULTI
@@ -336,8 +286,10 @@ func _build_nodes():
 	
 	item_list.custom_minimum_size.y = _BASE_ITEM_SIZE * ui_scale
 	
+	_set_item_list_style()
 	if single_row:
 		item_list.wraparound_items = false
+		item_list.auto_height = true #^ fit the row (panel margins + h scrollbar), no vertical scroll
 	item_list.set_drag_forwarding(_on_tool_belt_get_drag_data, _on_tool_belt_can_drop_data, _on_tool_belt_drop_data)
 	
 	collection_manager.collections_updated.connect(_on_collections_updated)
@@ -346,40 +298,32 @@ func _build_nodes():
 	if is_instance_valid(viewport):
 		viewport.size_changed.connect(_on_vp_resized)
 
-#^ misc buttons
-
-func _on_layout_button_pressed():
-	set_layout(not vertical_layout)
-
-
-
-
 #^ utils
-
-func _set_button_text(button:Button, text:String):
-	button.tooltip_text = text
-	if vertical_layout:
-		button.text = text
-	else:
-		button.text = ""
 
 func _set_style_box():
 	var sb = StyleBoxFlat.new()
 	var ed_interface = Engine.get_singleton("EditorInterface")
 	if is_instance_valid(ed_interface):
 		sb.bg_color = ed_interface.get_editor_theme().get_color("base_color", "Editor")
-	sb.set_content_margin_all(int(4 * ui_scale))
+	sb.set_content_margin_all(int(panel_margin * ui_scale))
 	add_theme_stylebox_override("panel", sb)
+
+func _set_item_list_style():
+	#^ ItemList insets its scrollbars by the panel stylebox margins, zero them so the bars sit flush
+	var sb:StyleBox
+	var ed_interface = Engine.get_singleton("EditorInterface")
+	if is_instance_valid(ed_interface):
+		sb = ed_interface.get_editor_theme().get_stylebox("panel", "ItemList").duplicate()
+	else:
+		sb = StyleBoxEmpty.new()
+	sb.set_content_margin_all(0)
+	item_list.add_theme_stylebox_override("panel", sb)
 
 func _get_editor_values():
 	var ed_interface = Engine.get_singleton("EditorInterface")
 	if not is_instance_valid(ed_interface):
 		return
 	
-	if not is_instance_valid(collections_icon):
-		collections_icon = ed_interface.get_editor_theme().get_icon("ResourcePreloader", "EditorIcons")
-	if not is_instance_valid(layout_icon):
-		layout_icon = ed_interface.get_editor_theme().get_icon("Panels3Alt", "EditorIcons")
 	if not is_instance_valid(default_icon):
 		default_icon = ed_interface.get_editor_theme().get_icon("Object", "EditorIcons")
 	
@@ -405,17 +349,5 @@ func _preview_generated(path, preview, _thumbnail, item:int):
 	
 	item_list.set_item_icon(item, preview)
 
-func _new_button(text:="", icon=null, callable=null):
-	var button = Button.new()
-	button.theme_type_variation = &"FlatButton"
-	button.flat = true
-	button.text = text
-	if icon != null:
-		button.icon = icon
-	if callable != null:
-		button.pressed.connect(callable)
-	return button
-
 const _BASE_ITEM_SIZE = 64 #^ unscaled thumbnail size, multiplied by ui_scale
 const _COLLECTIONS = "Collections"
-const _LAYOUT = "Layout"

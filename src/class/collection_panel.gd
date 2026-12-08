@@ -2,21 +2,26 @@
 extends VBoxContainer
 
 const CollectionContainer = preload("uid://xet37p8u2gvo") #! resolve Collections.CollectionContainer
+const EditorGlobalSignals = preload("uid://0q57q1dlbmxy") #! resolve UtilE.EditorGlobalSignals
 
 var right_click_handler:UtilR.Nodes.PopupMenus.Placer
 var collection_container:CollectionContainer
+var collections_button:Button
+var options_button:Button
 
 var _dock_data:Dictionary
+var _signal_busses:Array[StringName] = [&"rt_send_asset"] # default for ray tool
 
 func get_dock_data():
 	var data = {}
 	if collection_container.current_collection_valid():
 		data[Data.CURRENT_COLLECTION] = collection_container.current_collection.get_collection_name()
-	data[Data.LAYOUT] = collection_container.get_layout()
+	data[Data.SIGNAL_BUSSES] = PackedStringArray(_signal_busses)
 	return data
 
 func set_dock_data(data:Dictionary):
 	_dock_data = data
+	_set_signal_busses(_dock_data.get(Data.SIGNAL_BUSSES, _signal_busses))
 
 
 func _ready() -> void:
@@ -25,7 +30,7 @@ func _ready() -> void:
 	var current_collection = _dock_data.get(Data.CURRENT_COLLECTION)
 	if current_collection != null:
 		collection_container.set_current_collection_by_name(current_collection)
-	collection_container.set_layout(_dock_data.get(Data.LAYOUT, true))
+	_update_collections_button()
 
 func _build_nodes():
 	if is_instance_valid(collection_container):
@@ -34,20 +39,36 @@ func _build_nodes():
 	right_click_handler = UtilR.Nodes.PopupMenus.Placer.new()
 	add_child(right_click_handler)
 	
-	collection_container = CollectionContainer.new()
 	name = "Collection"
-	#collection_container.vertical_layout
-	collection_container.vertical_layout = true
+	
+	var header_hbox = HBoxContainer.new()
+	add_child(header_hbox)
+	
+	collections_button = _new_button("FileThumbnail", _on_collections_button_pressed)
+	header_hbox.add_child(collections_button)
+	collections_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	collections_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	collections_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	collections_button.clip_text = true
+	
+	options_button = _new_button("TripleBar", _on_options_button_pressed)
+	options_button.tooltip_text = "Options"
+	header_hbox.add_child(options_button)
+	
+	collection_container = CollectionContainer.new()
 	collection_container.single_row = false
+	collection_container.panel_margin = 0
 	add_child(collection_container)
 	collection_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	collection_container.collection_button_pressed.connect(_on_collections_button_pressed)
+	collection_container.current_collection_changed.connect(_update_collections_button)
 	collection_container.left_clicked.connect(_on_left_clicked)
 	collection_container.right_clicked.connect(_on_right_clicked)
 
 
 func _on_left_clicked():
-	pass
+	var selected_paths = collection_container.get_selected_paths()
+	for bus_name in _signal_busses:
+		EditorGlobalSignals.signal_emitv(bus_name, [selected_paths])
 
 func _on_right_clicked():
 	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
@@ -57,7 +78,41 @@ func _on_right_clicked():
 
 func _on_collections_button_pressed():
 	var options = get_collections_options(collection_container)
-	right_click_handler.display_on_control(options, collection_container.collections_button)
+	right_click_handler.display_on_control(options, collections_button)
+
+
+func _on_options_button_pressed():
+	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
+	options.add_option("Signals", _show_signal_dialog, ["Signal"])
+	right_click_handler.display_on_control(options, options_button)
+
+func _show_signal_dialog():
+	var new_signals = await EditorGlobalSignals.pick_signals_dialog(_signal_busses)
+	if new_signals == null:
+		return
+	_set_signal_busses(new_signals)
+
+func _set_signal_busses(new_busses):
+	var busses:Array[StringName] = []
+	for bus_name in new_busses:
+		busses.append(StringName(bus_name))
+	_signal_busses = busses
+
+
+func _update_collections_button():
+	var display_name = collection_container.get_current_collection_display_name()
+	collections_button.text = display_name
+	collections_button.tooltip_text = display_name
+
+func _new_button(icon_name:String, callable:Callable) -> Button:
+	var button = Button.new()
+	button.theme_type_variation = &"FlatButton"
+	button.flat = true
+	button.pressed.connect(callable)
+	var ed_interface = Engine.get_singleton("EditorInterface")
+	if is_instance_valid(ed_interface):
+		button.icon = ed_interface.get_editor_theme().get_icon(icon_name, "EditorIcons")
+	return button
 
 
 static func get_collections_options(_collection_container:CollectionContainer):
@@ -91,4 +146,4 @@ static func get_collections_options(_collection_container:CollectionContainer):
 
 class Data:
 	const CURRENT_COLLECTION = &"collection_panel.data.current_collection"
-	const LAYOUT = &"collection_panel.data.layout"
+	const SIGNAL_BUSSES = &"collection_panel.data.signal_busses"
