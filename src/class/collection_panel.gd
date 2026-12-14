@@ -4,7 +4,10 @@ extends VBoxContainer
 const CollectionContainer = preload("uid://xet37p8u2gvo") #! resolve Collections.CollectionContainer
 const EditorGlobalSignals = preload("uid://0q57q1dlbmxy") #! resolve UtilE.EditorGlobalSignals
 
-var right_click_handler:UtilR.Nodes.PopupMenus.Placer
+const Options = UtilR.Nodes.PopupMenus.Placer.Options
+const Placer = UtilR.Nodes.PopupMenus.Placer
+
+var right_click_handler:Placer
 var collection_container:CollectionContainer
 var collections_button:Button
 var options_button:Button
@@ -36,7 +39,7 @@ func _build_nodes():
 	if is_instance_valid(collection_container):
 		return
 	
-	right_click_handler = UtilR.Nodes.PopupMenus.Placer.new()
+	right_click_handler = Placer.new()
 	add_child(right_click_handler)
 	
 	name = "Collection"
@@ -71,7 +74,7 @@ func _on_left_clicked():
 		EditorGlobalSignals.signal_emitv(bus_name, [selected_paths])
 
 func _on_right_clicked():
-	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
+	var options = Options.new()
 	options.add_option("Remove Asset(s)", collection_container.remove_item.bind(collection_container.get_selected_indexes()), ["Clear"])
 	right_click_handler.display_popup(options)
 
@@ -82,7 +85,7 @@ func _on_collections_button_pressed():
 
 
 func _on_options_button_pressed():
-	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
+	var options = Options.new()
 	options.add_option("Signals", _show_signal_dialog, ["Signal"])
 	options.add_option_data("Signals", [Color(5,5,5)])
 	right_click_handler.display_on_control(options, options_button)
@@ -117,7 +120,7 @@ func _new_button(icon_name:String, callable:Callable) -> Button:
 
 
 static func get_collections_options(_collection_container:CollectionContainer):
-	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
+	var options = Options.new()
 	var collections = _collection_container.get_collections()
 	if not collections.is_empty():
 		for collection in collections:

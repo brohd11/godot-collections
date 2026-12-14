@@ -9,7 +9,10 @@ const CollectionSingleton = preload("uid://dvmumyueiarwe") #! resolve Collection
 const CollectionManager = CollectionSingleton.CollectionManager
 const CollectionBase = CollectionManager.CollectionBase
 
-var _right_click_handler := UtilR.Nodes.PopupMenus.Placer.new()
+const Options = UtilR.Nodes.PopupMenus.Placer.Options
+const Placer = UtilR.Nodes.PopupMenus.Placer
+
+var _right_click_handler := Placer.new()
 var current_collection:CollectionBase
 
 var collection_manager:CollectionManager = CollectionSingleton.get_manager(CollectionSingleton.CollectionType.STANDARD)
@@ -49,7 +52,7 @@ func _remove_file_from_collection(file_path):
 
 
 func _on_collections_pressed():
-	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
+	var options = Options.new()
 	var collections = collection_manager.collections
 	if not collections.is_empty():
 		for collection in collections.values():
