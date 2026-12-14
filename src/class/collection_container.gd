@@ -10,10 +10,12 @@ const CollectionSingleton = preload("uid://dvmumyueiarwe") #! resolve Collection
 const CollectionManager = CollectionSingleton.CollectionManager
 const CollectionBase = CollectionManager.CollectionBase
 
+const Placer = UtilR.Nodes.PopupMenus.Placer
+
 var viewport:Viewport
 var get_preview_callable
 
-var right_click_handler: UtilR.Nodes.PopupMenus.Placer
+var right_click_handler: Placer
 
 var current_collection:CollectionBase
 var collection_manager:CollectionManager = CollectionSingleton.get_manager(CollectionSingleton.CollectionType.STANDARD)
@@ -262,7 +264,7 @@ func erase_collection(collection):
 func _build_nodes():
 	if is_instance_valid(right_click_handler):
 		return
-	right_click_handler = UtilR.Nodes.PopupMenus.Placer.new()
+	right_click_handler = Placer.new()
 	add_child(right_click_handler)
 	_get_editor_values()
 	

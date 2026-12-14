@@ -84,6 +84,7 @@ func _on_collections_button_pressed():
 func _on_options_button_pressed():
 	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
 	options.add_option("Signals", _show_signal_dialog, ["Signal"])
+	options.add_option_data("Signals", [Color(5,5,5)])
 	right_click_handler.display_on_control(options, options_button)
 
 func _show_signal_dialog():
