@@ -2,6 +2,7 @@
 extends VBoxContainer
 
 const CollectionContainer = preload("uid://xet37p8u2gvo") #! resolve Collections.CollectionContainer
+const EditorPreviewAdapter = preload("res://addons/_lib/collections/src/class/editor_preview_adapter.gd") #! resolve Collections.EditorPreviewAdapter
 const EditorGlobalSignals = preload("uid://0q57q1dlbmxy") #! resolve UtilE.EditorGlobalSignals
 
 const Options = UtilR.Nodes.PopupMenus.Placer.Options
@@ -9,6 +10,8 @@ const Placer = UtilR.Nodes.PopupMenus.Placer
 
 var right_click_handler:Placer
 var collection_container:CollectionContainer
+var preview_adapter:EditorPreviewAdapter
+var request_preview_callable:Callable
 var collections_button:Button
 var options_button:Button
 
@@ -62,10 +65,28 @@ func _build_nodes():
 	collection_container.single_row = false
 	collection_container.panel_margin = 0
 	add_child(collection_container)
+	if request_preview_callable.is_valid():
+		collection_container.request_preview_callable = request_preview_callable
+	else:
+		preview_adapter = EditorPreviewAdapter.attach(collection_container)
 	collection_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	collection_container.current_collection_changed.connect(_update_collections_button)
 	collection_container.left_clicked.connect(_on_left_clicked)
 	collection_container.right_clicked.connect(_on_right_clicked)
+
+
+func set_preview_callable(callable:Callable) -> void:
+	request_preview_callable = callable
+	if not is_instance_valid(collection_container):
+		return
+	if is_instance_valid(preview_adapter):
+		preview_adapter.queue_free()
+		preview_adapter = null
+	if request_preview_callable.is_valid():
+		collection_container.request_preview_callable = request_preview_callable
+	else:
+		preview_adapter = EditorPreviewAdapter.attach(collection_container)
+	collection_container.refresh_previews()
 
 
 func _on_left_clicked():
@@ -113,9 +134,10 @@ func _new_button(icon_name:String, callable:Callable) -> Button:
 	button.theme_type_variation = &"FlatButton"
 	button.flat = true
 	button.pressed.connect(callable)
-	var ed_interface = Engine.get_singleton("EditorInterface")
-	if is_instance_valid(ed_interface):
-		button.icon = ed_interface.get_editor_theme().get_icon(icon_name, "EditorIcons")
+	if Engine.is_editor_hint():
+		var ed_interface = Engine.get_singleton("EditorInterface")
+		if is_instance_valid(ed_interface):
+			button.icon = ed_interface.get_editor_theme().get_icon(icon_name, "EditorIcons")
 	return button
 
 

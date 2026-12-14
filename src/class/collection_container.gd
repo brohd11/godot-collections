@@ -13,7 +13,8 @@ const CollectionBase = CollectionManager.CollectionBase
 const Placer = UtilR.Nodes.PopupMenus.Placer
 
 var viewport:Viewport
-var get_preview_callable
+## Optional sync/async preview resolver: func(asset_path: String, apply: Callable) -> void.
+var request_preview_callable:Callable
 
 var right_click_handler: Placer
 
@@ -148,13 +149,13 @@ func _on_tool_belt_drop_data(at_position: Vector2, data: Variant) -> void:
 
 func _add_item(asset_path="", icon=null):
 	_add_file_to_collection(asset_path)
-	item_list.add_icon_item(icon, true)
-	var idx = item_list.item_count - 1
-	if icon == null:
-		_queue_preview(asset_path, idx)
-		icon = default_icon
+	var needs_preview = icon == null
+	var initial_icon = default_icon if needs_preview else icon
+	var idx = item_list.add_icon_item(initial_icon, true)
 	item_list.set_item_text(idx, asset_path.get_file().get_basename())
 	item_list.set_item_metadata(idx, asset_path)
+	if needs_preview:
+		_request_preview(asset_path)
 
 func _move_item(from_idx, to_idx, save:=true):
 	item_list.move_item(from_idx, to_idx)
@@ -310,7 +311,7 @@ func _build_nodes():
 
 func _set_style_box():
 	var sb = StyleBoxFlat.new()
-	var ed_interface = Engine.get_singleton("EditorInterface")
+	var ed_interface = _get_editor_interface()
 	if is_instance_valid(ed_interface):
 		sb.bg_color = ed_interface.get_editor_theme().get_color("base_color", "Editor")
 	sb.set_content_margin_all(int(panel_margin * ui_scale))
@@ -319,7 +320,7 @@ func _set_style_box():
 func _set_item_list_style():
 	#^ ItemList insets its scrollbars by the panel stylebox margins, zero them so the bars sit flush
 	var sb:StyleBox
-	var ed_interface = Engine.get_singleton("EditorInterface")
+	var ed_interface = _get_editor_interface()
 	if is_instance_valid(ed_interface):
 		sb = ed_interface.get_editor_theme().get_stylebox("panel", "ItemList").duplicate()
 	else:
@@ -328,7 +329,7 @@ func _set_item_list_style():
 	item_list.add_theme_stylebox_override("panel", sb)
 
 func _get_editor_values():
-	var ed_interface = Engine.get_singleton("EditorInterface")
+	var ed_interface = _get_editor_interface()
 	if not is_instance_valid(ed_interface):
 		return
 	
@@ -338,24 +339,53 @@ func _get_editor_values():
 	if is_equal_approx(ui_scale, 1):
 		ui_scale = ed_interface.get_editor_scale()
 
+func _get_editor_interface() -> Variant:
+	if not Engine.is_editor_hint():
+		return null
+	return Engine.get_singleton("EditorInterface")
 
-func _queue_preview(asset_path:String, item_index:int):
-	var ed_interface = Engine.get_singleton("EditorInterface")
+
+func set_item_icon_for_path(asset_path:String, texture:Texture2D) -> void:
+	if not is_instance_valid(item_list) or not is_instance_valid(texture):
+		return
+	var idx = _find_item_index(asset_path)
+	if idx != -1:
+		item_list.set_item_icon(idx, texture)
+
+func refresh_previews() -> void:
+	if not is_instance_valid(item_list):
+		return
+	for i in range(item_list.item_count):
+		var path = item_list.get_item_metadata(i)
+		if path is String and not path.is_empty():
+			_request_preview(path)
+
+func _find_item_index(asset_path:String) -> int:
+	for i in range(item_list.item_count):
+		if item_list.get_item_metadata(i) == asset_path:
+			return i
+	return -1
+
+func _request_preview(asset_path:String) -> void:
+	if request_preview_callable.is_valid():
+		request_preview_callable.call(asset_path, _apply_preview.bind(asset_path))
+		return
+	var ed_interface = _get_editor_interface()
 	if not is_instance_valid(ed_interface):
 		return
-	ed_interface.get_resource_previewer().queue_resource_preview(asset_path, self, &"_preview_generated", item_index)
+	if not FileAccess.file_exists(asset_path):
+		return
+	ed_interface.get_resource_previewer().queue_resource_preview(asset_path, self, &"_preview_generated", asset_path)
 
-func _preview_generated(path, preview, _thumbnail, item:int):
+func _apply_preview(texture:Variant, asset_path:String) -> void:
+	if texture is Texture2D:
+		set_item_icon_for_path(asset_path, texture)
+
+func _preview_generated(path, preview, _thumbnail, userdata:Variant) -> void:
 	if preview == null:
-		if not path.ends_with(".tscn"):
-			return
-		if not get_preview_callable is Callable:
-			return
-		preview = get_preview_callable.call(path)
-		if preview == null:
-			return
-	
-	item_list.set_item_icon(item, preview)
+		return
+	var asset_path:String = userdata if userdata is String else path
+	_apply_preview(preview, asset_path)
 
 const _BASE_ITEM_SIZE = 64 #^ unscaled thumbnail size, multiplied by ui_scale
 const _COLLECTIONS = "Collections"
