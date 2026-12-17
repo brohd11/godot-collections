@@ -12,7 +12,6 @@ var collections:= {}
 signal collections_updated
 
 func _update_collections():
-	print("UPDATING")
 	load_all_collections()
 	collections_updated.emit()
 
@@ -96,12 +95,15 @@ func save_all_collections():
 	_update_collections()
 
 
-func erase_collection(collection:CollectionBase):
+## Asks first unless [param confirm] is false.
+func erase_collection(collection:CollectionBase, confirm:=true):
 	var collection_name = collection.get_collection_name()
-	var conf = Confirmation.new("Delete collection: %s" % collection_name)
-	var handled = await conf.handled
-	if not handled:
-		return
+	if confirm:
+		var conf = Confirmation.new("Delete collection: %s" % collection_name)
+		# handled emits a Response (always truthy), so read its payload: true only for OK.
+		var resp = await conf.handled
+		if resp.cancelled or resp.payload != true:
+			return
 	DirAccess.remove_absolute(_get_collection_path(collection))
 	collections.erase(collection_name)
 	_update_collections()

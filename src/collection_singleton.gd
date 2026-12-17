@@ -2,6 +2,7 @@
 extends Singletons.Base
 
 const Form = preload("res://addons/_lib/dialog_form/src/form.gd")
+const UEngine = preload("uid://d3ly5y4q2tx57") #! resolve UtilR.UEngine
 
 
 
@@ -103,7 +104,7 @@ func _new_collection_dialog(collection_type:CollectionType):
 	
 	var form = Form.new({
 		"title": "New Collection",
-		"size": Vector2(400,100) * EditorInterface.get_editor_scale(),
+		"size": Vector2(400,100) * UEngine.get_editor_scale(),
 		"New Collection Name":{
 			"type":"LineEdit",
 			"placeholder":"Enter name..."
