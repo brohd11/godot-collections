@@ -52,7 +52,13 @@ func load_all_collections():
 		if f.get_extension() != _EXTENSION:
 			continue
 		var collection = _load_collection_file(path)
-		if collection != null:
+		if collection == null:
+			continue
+		# Refresh in place: callers hold these objects, and replacing them leaves stale copies.
+		var existing = collections.get(collection.get_collection_name())
+		if existing != null:
+			existing.from_dict(collection.to_dict())
+		else:
 			collections[collection.get_collection_name()] = collection
 
 func _load_collection_file(path:String) -> CollectionBase:
